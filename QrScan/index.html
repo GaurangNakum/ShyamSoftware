@@ -619,6 +619,110 @@
       background: rgba(255, 255, 255, 0.25);
     }
 
+    /* BOX & BAG SUMMARY SLIDER */
+    .box-summary-section {
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+      padding-top: 10px;
+      margin-top: 2px;
+    }
+
+    .box-summary-toggle {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: rgba(255, 255, 255, 0.85);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 0;
+      cursor: pointer;
+    }
+
+    .box-summary-toggle:active {
+      color: #fff;
+    }
+
+    .box-summary-chevron {
+      font-size: 14px;
+      line-height: 1;
+      transition: transform 0.25s ease;
+    }
+
+    .box-summary-toggle[aria-expanded="true"] .box-summary-chevron {
+      transform: rotate(180deg);
+    }
+
+    .box-summary-collapse {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.28s ease, opacity 0.25s ease, margin-top 0.25s ease;
+      opacity: 0;
+      margin-top: 0;
+    }
+
+    .box-summary-collapse.open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+      margin-top: 10px;
+    }
+
+    .box-summary-inner {
+      overflow: hidden;
+    }
+
+    .box-summary-panel {
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-family: 'DM Mono', monospace;
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .summary-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .summary-group + .summary-group {
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      line-height: 1.45;
+    }
+
+    .summary-total-line {
+      margin-top: 3px;
+      padding-top: 5px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.2);
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .summary-empty {
+      text-align: center;
+      color: rgba(255, 255, 255, 0.65);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 12px;
+      padding: 4px 0;
+    }
+
     /* LAST SCAN */
     .last-scan {
       margin: 12px 16px 0;
@@ -1328,6 +1432,18 @@
         <div class="scan-count-badge" id="scanCount">0 items scanned</div>
         <button class="clear-btn" onclick="clearAll()">Clear</button>
       </div>
+      <div class="box-summary-section" id="boxSummarySection" style="display: none;">
+        <button type="button" class="box-summary-toggle" id="boxSummaryToggle" onclick="toggleBoxSummary()"
+          aria-expanded="false">
+          <span class="box-summary-toggle-label">Box &amp; Bag Summary</span>
+          <span class="box-summary-chevron">▾</span>
+        </button>
+        <div class="box-summary-collapse" id="boxSummaryCollapse">
+          <div class="box-summary-inner">
+            <div class="box-summary-panel" id="boxSummaryPanel"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
 
@@ -1581,6 +1697,7 @@
       document.getElementById('scanTypeSelect').value = settings.scanType;
       renderColumns();
       saveSettings();
+      render();
       showToast('✓ Settings reset to default');
     }
 
@@ -1685,6 +1802,7 @@
       settings.columnsConfig[settings.scanType] = cols;
       renderColumns();
       saveSettings();
+      render();
     }
 
     function updateColumnField(id, field) {
@@ -1692,6 +1810,7 @@
       const col = cols.find(c => c.id === id);
       if (col) col.field = field;
       saveSettings();
+      render();
     }
 
     function updateFieldOptions() {
@@ -1718,6 +1837,7 @@
       }
       renderColumns();
       saveSettings();
+      render();
     }
 
     function switchTab(tabName) {
@@ -1805,6 +1925,124 @@
     let scanning = false;
     let lastCode = '';
     let lastCodeTime = 0;
+    let isBoxSummaryOpen = false;
+
+    function hasBoxBagFieldsConfigured() {
+      if (settings.scanType !== 'box') return false;
+      const cols = (settings.columnsConfig && settings.columnsConfig.box) || [];
+      const fields = new Set(cols.map(c => c.field));
+      return fields.has('boxWeight') && fields.has('bagWeight') && fields.has('bagCount');
+    }
+
+    function toggleBoxSummary() {
+      isBoxSummaryOpen = !isBoxSummaryOpen;
+      const toggleBtn = document.getElementById('boxSummaryToggle');
+      const collapseEl = document.getElementById('boxSummaryCollapse');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(isBoxSummaryOpen));
+      if (collapseEl) collapseEl.classList.toggle('open', isBoxSummaryOpen);
+    }
+
+    function formatCount(n) {
+      return Number.isInteger(n) ? String(n) : String(parseFloat(n.toFixed(3)));
+    }
+
+    function renderBoxSummary() {
+      const section = document.getElementById('boxSummarySection');
+      const panel = document.getElementById('boxSummaryPanel');
+      const toggleBtn = document.getElementById('boxSummaryToggle');
+      const collapseEl = document.getElementById('boxSummaryCollapse');
+      if (!section || !panel) return;
+
+      if (!hasBoxBagFieldsConfigured()) {
+        section.style.display = 'none';
+        isBoxSummaryOpen = false;
+        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+        if (collapseEl) collapseEl.classList.remove('open');
+        panel.innerHTML = '';
+        return;
+      }
+
+      section.style.display = 'block';
+
+      // Group items by boxWeight, and within each boxWeight group also track bagWeight -> sum(bagCount)
+      const boxGroups = new Map();
+      const bagGroups = new Map();
+
+      items.forEach(item => {
+        const raw = item.rawData || {};
+        const boxWt = parseFloat(raw.boxWeight);
+        const bagWt = parseFloat(raw.bagWeight);
+        const bagCnt = parseFloat(raw.bagCount);
+
+        if (!isNaN(boxWt) && boxWt > 0) {
+          const boxKey = boxWt.toFixed(3);
+          if (!boxGroups.has(boxKey)) {
+            boxGroups.set(boxKey, { count: 0, wt: parseFloat(boxKey) });
+          }
+          boxGroups.get(boxKey).count += 1;
+        }
+
+        if (!isNaN(bagWt) && !isNaN(bagCnt) && bagCnt > 0) {
+          const bagKey = bagWt.toFixed(3);
+          bagGroups.set(bagKey, (bagGroups.get(bagKey) || 0) + bagCnt);
+        }
+      });
+
+      if (boxGroups.size === 0 && bagGroups.size === 0) {
+        panel.innerHTML = `<div class="summary-empty">No box &amp; bag items scanned yet.</div>`;
+        return;
+      }
+
+      const sortedBoxKeys = Array.from(boxGroups.keys()).sort((a, b) => parseFloat(a) - parseFloat(b));
+      let totalBoxCount = 0;
+      let totalBoxWt = 0;
+
+      const boxLinesHtml = sortedBoxKeys.map(key => {
+        const entry = boxGroups.get(key);
+        const subWt = entry.count * entry.wt;
+        totalBoxCount += entry.count;
+        totalBoxWt += subWt;
+        return `<div class="summary-line"><span>BOX : ${entry.count} X ${key}</span><span>= ${subWt.toFixed(3)}</span></div>`;
+      }).join('');
+
+      const sortedBagKeys = Array.from(bagGroups.keys()).sort((a, b) => parseFloat(a) - parseFloat(b));
+      let totalBagCount = 0;
+      let totalBagWt = 0;
+
+      const bagLinesHtml = sortedBagKeys.map(key => {
+        const bagCntSum = bagGroups.get(key);
+        const bagWtNum = parseFloat(key);
+        const subWt = bagCntSum * bagWtNum;
+        totalBagCount += bagCntSum;
+        totalBagWt += subWt;
+        return `<div class="summary-line"><span>BAG : ${formatCount(bagCntSum)} X ${key}</span><span>= ${subWt.toFixed(3)}</span></div>`;
+      }).join('');
+
+      let html = '';
+      if (sortedBoxKeys.length > 0) {
+        html += `
+          <div class="summary-group">
+            ${boxLinesHtml}
+            <div class="summary-line summary-total-line">
+              <span>BOX : ${totalBoxCount}</span>
+              <span>- Wt ${totalBoxWt.toFixed(3)}</span>
+            </div>
+          </div>`;
+      }
+
+      if (sortedBagKeys.length > 0) {
+        html += `
+          <div class="summary-group">
+            ${bagLinesHtml}
+            <div class="summary-line summary-total-line">
+              <span>BAG : ${formatCount(totalBagCount)}</span>
+              <span>- Wt ${totalBagWt.toFixed(3)}</span>
+            </div>
+          </div>`;
+      }
+
+      panel.innerHTML = html;
+    }
 
     // Load on start
     (async () => {
@@ -2006,6 +2244,7 @@
       document.getElementById('totalGross').innerHTML = `${totalGross.toFixed(3)}<span class="total-unit">g</span>`;
       document.getElementById('totalLess').innerHTML = `${totalLess.toFixed(3)}<span class="total-unit">g</span>`;
       document.getElementById('scanCount').textContent = `${items.length} item${items.length !== 1 ? 's' : ''} scanned`;
+      renderBoxSummary();
 
       const list = document.getElementById('itemsList');
       if (!items.length) {

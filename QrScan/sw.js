@@ -1,4 +1,4 @@
-const CACHE = 'weighscan-v3';
+const CACHE = 'weighscan-v4';
 const FILES = [
   './',
   './index.html',

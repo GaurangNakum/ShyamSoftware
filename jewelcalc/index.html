@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>JewelCalc</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #fff;
+      --card: #fff;
+      --ink: #22132e;
+      --mute: #6d5f7a;
+      --line: #ddd3e6;
+      --plum: #5b2a86
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0
+    }
+
+    body {
+      font: 16px/1.4 system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: calc(64px + env(safe-area-inset-bottom))
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      border-bottom: 3px solid var(--plum)
+    }
+
+    header>div {
+      flex: 1;
+      min-width: 0
+    }
+
+    header img {
+      display: block
+    }
+
+    a {
+      color: var(--plum);
+      font-weight: 700
+    }
+
+    .brand {
+      font-weight: 800;
+      text-decoration: none
+    }
+
+    .brand:hover {
+      text-decoration: underline
+    }
+
+    .brand .s1 {
+      color: #1B1478
+    }
+
+    .brand .s2 {
+      color: #8B1822
+    }
+
+    header h1 {
+      font-size: 1.35rem;
+      color: var(--plum)
+    }
+
+    header p {
+      font-size: .8rem;
+      color: var(--mute)
+    }
+
+    .icon-btn {
+      flex-shrink: 0;
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--plum)
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(34, 19, 46, .45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 420px;
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px
+    }
+
+    .set-group {
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+      margin-top: 12px
+    }
+
+    button.danger {
+      width: 100%;
+      background: #d93a3a;
+      color: #fff;
+      border-color: #d93a3a;
+      font-weight: 700
+    }
+
+    button:disabled {
+      opacity: .6
+    }
+
+    #r24 {
+      font-size: 1.6rem;
+      font-weight: 700
+    }
+
+    #print {
+      display: none
+    }
+
+    @media print {
+      @page {
+        margin: 4mm
+      }
+
+      body {
+        padding: 0;
+        color: #000
+      }
+
+      body>:not(#print) {
+        display: none !important
+      }
+
+      #print {
+        display: block;
+        max-width: 80mm;
+        margin: auto
+      }
+
+      #print span {
+        color: #000 !important
+      }
+
+      #print .slip-details {
+        display: block !important
+      }
+
+      #print .slip-head svg {
+        display: none
+      }
+    }
+
+    main {
+      max-width: 480px;
+      margin: auto;
+      padding: 10px
+    }
+
+    section.card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px
+    }
+
+    h2 {
+      font-size: 1rem;
+      margin-bottom: 8px
+    }
+
+    label {
+      display: block;
+      font-size: .85rem;
+      color: var(--mute)
+    }
+
+    input,
+    select {
+      width: 100%;
+      min-width: 0;
+      font: inherit;
+      font-size: 1.05rem;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--ink);
+      margin-top: 2px
+    }
+
+    .g2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px
+    }
+
+    .g4 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      margin-top: 8px
+    }
+
+    .g4 label {
+      display: grid;
+      grid-template-columns: 5.5em 1fr;
+      align-items: center;
+      gap: 8px
+    }
+
+    .g4 input {
+      margin-top: 0
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--ink);
+      padding: 10px
+    }
+
+    button.main {
+      width: 100%;
+      background: var(--plum);
+      color: #fff;
+      border-color: var(--plum);
+      font-weight: 700;
+      font-size: 1.1rem
+    }
+
+    button.on {
+      background: var(--plum);
+      color: #fff;
+      border-color: var(--plum);
+      font-weight: 700
+    }
+
+    .seg {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px
+    }
+
+    .seg button {
+      flex: 1;
+      padding: 9px 2px
+    }
+
+    .slip {
+      border: 2px dashed var(--plum) !important
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 0;
+      font-variant-numeric: tabular-nums
+    }
+
+    section.card.row {
+      align-items: center
+    }
+
+    section.card.barcode-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px 4px 10px
+    }
+
+    section.card.barcode-bar:focus-within {
+      border-color: var(--plum)
+    }
+
+    .barcode-bar input {
+      border: 0;
+      margin-top: 0;
+      padding: 8px 4px;
+      outline: none;
+      background: transparent
+    }
+
+    .barcode-bar .icon-btn {
+      border: 0;
+      width: 38px;
+      height: 38px
+    }
+
+    .barcode-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(0, 0, 0, .88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px
+    }
+
+    .barcode-modal-content {
+      background: #fff;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 480px;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, .45)
+    }
+
+    .barcode-modal-header {
+      background: var(--plum);
+      color: #fff;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center
+    }
+
+    .barcode-modal-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      gap: 8px
+    }
+
+    .barcode-modal-close {
+      background: rgba(255, 255, 255, .2);
+      border: 0;
+      color: #fff;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    #barcodeScannerReader {
+      width: 100%;
+      min-height: 260px;
+      background: #000;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden
+    }
+
+    #barcodeScannerVideo {
+      width: 100%;
+      display: block
+    }
+
+    .scanner-placeholder {
+      color: #9ca3af;
+      text-align: center;
+      padding: 24px
+    }
+
+    .scanner-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none
+    }
+
+    .scanner-box {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 240px;
+      height: 160px;
+      border: 2px solid rgba(255, 255, 255, .2);
+      border-radius: 12px;
+      box-shadow: 0 0 0 4000px rgba(0, 0, 0, .5)
+    }
+
+    .scanner-corner {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-color: #22c55e;
+      border-style: solid
+    }
+
+    .scanner-corner-tl {
+      top: -2px;
+      left: -2px;
+      border-width: 4px 0 0 4px;
+      border-top-left-radius: 10px
+    }
+
+    .scanner-corner-tr {
+      top: -2px;
+      right: -2px;
+      border-width: 4px 4px 0 0;
+      border-top-right-radius: 10px
+    }
+
+    .scanner-corner-bl {
+      bottom: -2px;
+      left: -2px;
+      border-width: 0 0 4px 4px;
+      border-bottom-left-radius: 10px
+    }
+
+    .scanner-corner-br {
+      bottom: -2px;
+      right: -2px;
+      border-width: 0 4px 4px 0;
+      border-bottom-right-radius: 10px
+    }
+
+    .scanner-line {
+      position: absolute;
+      top: 50%;
+      left: 5%;
+      width: 90%;
+      height: 3px;
+      background: #22c55e;
+      box-shadow: 0 0 12px #22c55e;
+      border-radius: 50%;
+      opacity: .8;
+      animation: scan-anim 2s infinite ease-in-out
+    }
+
+    @keyframes scan-anim {
+
+      0%,
+      100% {
+        top: 15%;
+        opacity: .4
+      }
+
+      50% {
+        top: 85%;
+        opacity: 1
+      }
+    }
+
+    .scanner-box.flash {
+      border-color: #fff !important;
+      box-shadow: 0 0 20px #fff, 0 0 0 4000px rgba(0, 0, 0, .3);
+      transition: all .1s ease
+    }
+
+    .barcode-scanner-hint {
+      padding: 10px 14px;
+      text-align: center;
+      color: var(--mute);
+      font-size: .85rem;
+      background: #f8f5fb
+    }
+
+    .row span:first-child {
+      color: var(--mute)
+    }
+
+    .total {
+      font-size: 1.45rem;
+      font-weight: 800;
+      border-top: 1px solid var(--line);
+      margin-top: 6px;
+      padding-top: 8px;
+      flex-wrap: wrap
+    }
+
+    .err {
+      color: #d93a3a;
+      min-height: 1.4em;
+      font-size: .9rem
+    }
+
+    #step2 section.card {
+      padding: 8px 10px;
+      margin-bottom: 6px
+    }
+
+    #step2 section.card.row {
+      padding: 6px 10px
+    }
+
+    #step2 section.card.barcode-bar {
+      padding: 2px 6px 2px 8px
+    }
+
+    #step2 .barcode-bar input {
+      margin-top: 0;
+      padding: 6px 4px
+    }
+
+    #step2 .barcode-bar .icon-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0
+    }
+
+    #step2 h2 {
+      font-size: .9rem;
+      margin-bottom: 4px
+    }
+
+    #step2 label {
+      font-size: .8rem
+    }
+
+    #step2 input {
+      font-size: .95rem;
+      padding: 6px 8px;
+      margin-top: 2px
+    }
+
+    #step2 button {
+      padding: 6px 10px
+    }
+
+    #step2 button.main {
+      padding: 9px;
+      font-size: 1rem
+    }
+
+    #step2 .seg {
+      gap: 5px;
+      margin-bottom: 6px
+    }
+
+    #step2 .seg button {
+      padding: 6px 2px;
+      font-size: .9rem
+    }
+
+    #step2 #karats {
+      margin-bottom: 0
+    }
+
+    .g-item {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 6px
+    }
+
+    #step2 .g2 {
+      gap: 6px
+    }
+
+    #step2 .touch-row {
+      display: grid;
+      grid-template-columns: 1fr 7.5em;
+      align-items: center;
+      gap: 8px
+    }
+
+    #step2 .touch-row input {
+      margin-top: 0
+    }
+
+    section.card.fine-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #faf7fd
+    }
+
+    .fine-bar>div {
+      display: flex;
+      flex-direction: column;
+      font-variant-numeric: tabular-nums
+    }
+
+    .fine-bar>div:last-child {
+      text-align: right
+    }
+
+    .fine-bar span {
+      font-size: .75rem;
+      color: var(--mute)
+    }
+
+    .fine-bar b {
+      font-size: .98rem;
+      color: var(--plum)
+    }
+
+    #step2 .err {
+      min-height: 0;
+      margin-bottom: 6px;
+      font-size: .85rem
+    }
+
+    #step2 .err:empty {
+      display: none
+    }
+
+    #step2 .slip-head,
+    #print .slip-head {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border: 0;
+      padding: 2px 0;
+      background: transparent;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ink);
+      text-align: left
+    }
+
+    #step2 .slip-head svg {
+      flex-shrink: 0;
+      color: var(--plum);
+      transition: transform .15s
+    }
+
+    #step2 .slip-head[aria-expanded="true"] svg {
+      transform: rotate(180deg)
+    }
+
+    .item {
+      border-top: 1px solid var(--line);
+      padding: 8px 0
+    }
+
+    .small {
+      font-size: .8rem;
+      color: var(--mute)
+    }
+
+    nav {
+      display: flex;
+      gap: 8px;
+      max-width: 480px;
+      margin: 8px auto 0;
+      padding: 0 10px
+    }
+
+    nav button {
+      flex: 1;
+      padding: 8px
+    }
+
+    footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 13px 14px calc(13px + env(safe-area-inset-bottom));
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      box-shadow: 0 -2px 10px rgba(0, 0, 0, .04);
+      font-size: .95rem;
+      font-weight: 600;
+      letter-spacing: .2px;
+      color: var(--ink);
+      z-index: 15
+    }
+
+    footer img {
+      width: 22px;
+      height: 22px;
+      display: block
+    }
+
+    [hidden] {
+      display: none !important
+    }
+  </style>
+</head>
+
+<body>
+  <header><a href="https://shyamsoftware.com" target="_blank" rel="noopener"><img src="logo.png"
+        alt="Shyam Software website" width="52" height="52"></a>
+    <div>
+      <h1>JewelCalc</h1>
+      <p>By <a href="https://shyamsoftware.com" target="_blank" rel="noopener" class="brand"><span
+            class="s1">Shyam</span> <span class="s2">Software</span></a></p>
+    </div><button id="settingsBtn" type="button" class="icon-btn" aria-label="Settings" title="Settings"><svg width="22"
+        height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+        stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" />
+        <path
+          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      </svg></button>
+  </header>
+  <nav><button id="tabCalc" class="on">Calculator</button><button id="tabParty">Parties</button></nav>
+  <main>
+    <div id="calc">
+      <div id="step1">
+        <section class="card">
+          <h2>Today’s gold rate</h2>
+          <label>24K rate (₹ per 10 g)<input id="r24" inputmode="decimal" autocomplete="off"></label>
+          <div class="g4"><label>22K rate<input id="r22" inputmode="decimal" autocomplete="off"></label><label>20K
+              rate<input id="r20" inputmode="decimal" autocomplete="off"></label><label>18K rate<input id="r18"
+                inputmode="decimal" autocomplete="off"></label><label>14K rate<input id="r14" inputmode="decimal"
+                autocomplete="off"></label></div>
+          <p class="small" id="manual" style="margin-top:8px"></p>
+        </section>
+        <p class="err" id="err1" role="alert"></p>
+        <button class="main" id="next">Next →</button>
+      </div>
+      <div id="step2" hidden>
+        <section class="card row"><button id="prev">← Prev</button><b id="rateNow"></b></section>
+        <section class="card barcode-bar"><button id="barcodeCameraBtn" type="button" class="icon-btn"
+            aria-label="Scan barcode with camera" title="Scan Barcode"><svg width="22" height="22" viewBox="0 0 24 24"
+              fill="currentColor" aria-hidden="true">
+              <rect x="2" y="5" width="2" height="14" rx=".5" />
+              <rect x="6" y="5" width="1" height="14" />
+              <rect x="9" y="5" width="2.5" height="14" rx=".5" />
+              <rect x="13" y="5" width="1.2" height="14" />
+              <rect x="16" y="5" width="2" height="14" rx=".5" />
+              <rect x="20" y="5" width="2" height="14" rx=".5" />
+            </svg></button><input id="barcode" placeholder="Scan or enter barcode" autocomplete="off"
+            aria-label="Barcode"><button id="barcodeBtn" type="button" class="icon-btn" aria-label="Search barcode"
+            title="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg></button></section>
+        <section class="card">
+          <div class="g-item">
+            <label>Item name (optional)<input id="item" placeholder="Ring, chain, bangle"></label>
+            <label>Net weight (g)<input id="wt" inputmode="decimal" placeholder="0.000"></label>
+          </div>
+          <h2 style="margin-top:6px">Fine</h2>
+          <div class="seg" id="mode"><button data-m="k">Karat</button><button data-m="t">Touch %</button></div>
+          <div class="seg" id="karats"></div>
+          <label id="touchBox" class="touch-row">Touch % (on 24K rate)<input id="touch" inputmode="decimal"
+              placeholder="91.60"></label>
+        </section>
+        <section class="card fine-bar" id="fineBar">
+          <div><span>Fine gold</span><b id="fineWtNow">—</b></div>
+          <div><span>Gold value</span><b id="fineValNow">—</b></div>
+        </section>
+        <section class="card">
+          <h2>Labour</h2>
+          <div class="g2"><label>% of gold value<input id="lp" inputmode="decimal"></label><label>Amount ₹<input id="la"
+                inputmode="decimal"></label></div>
+          <h2 style="margin-top:6px">Other charges</h2>
+          <div class="g2"><label>% of gold value<input id="op" inputmode="decimal"></label><label>Amount ₹<input id="oa"
+                inputmode="decimal"></label></div>
+        </section>
+        <p class="err" id="err" role="alert"></p>
+        <button class="main" id="go">Calculate estimate</button>
+        <section class="card slip" id="result" hidden style="margin-top:10px">
+          <div id="slip"></div>
+          <button id="printBtn" style="width:100%;margin-top:8px">Print estimate</button>
+          <label style="margin-top:8px">Party name<input id="party" list="names" autocomplete="off"></label>
+          <datalist id="names"></datalist>
+          <button class="main" id="save" style="margin-top:8px">Save to party</button>
+        </section>
+      </div>
+    </div>
+    <div id="parties" hidden>
+      <label>Search party<input id="q" type="search"></label>
+      <div id="list" style="margin-top:10px"></div>
+      <p class="small">Saved only in this browser. Clearing browser data deletes it.</p>
+    </div>
+  </main>
+  <footer>
+    Powered by <img src="logo.png" alt="Logo" width="22" height="22"><a href="https://shyamsoftware.com" target="_blank"
+      rel="noopener" class="brand"><span class="s1">Shyam</span> <span class="s2">Software</span></a>
+  </footer>
+  <div id="settingsDlg" class="modal" role="dialog" aria-modal="true" aria-label="Settings" hidden>
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Settings</h2><button id="settingsClose">Close</button>
+      </div>
+      <button id="install" class="main">Install app</button>
+      <p id="installNote" class="small" style="margin-top:6px"></p>
+      <div class="set-group"><button id="clearAllData" class="danger">Clear all data</button>
+        <p class="small" style="margin-top:6px">Deletes all saved parties, estimates, and gold rates from this browser.
+        </p>
+      </div>
+    </div>
+  </div>
+  <div id="barcodeScannerModal" class="barcode-modal" role="dialog" aria-modal="true" aria-label="Scan Barcode" hidden>
+    <div class="barcode-modal-content">
+      <div class="barcode-modal-header">
+        <h2><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>Scan Barcode</h2><button id="closeScannerBtn" type="button" class="barcode-modal-close"
+          aria-label="Close Scanner" title="Close Scanner"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg></button>
+      </div>
+      <div id="barcodeScannerReader">
+        <div class="scanner-overlay" id="scannerOverlay" hidden>
+          <div class="scanner-box">
+            <div class="scanner-corner scanner-corner-tl"></div>
+            <div class="scanner-corner scanner-corner-tr"></div>
+            <div class="scanner-corner scanner-corner-bl"></div>
+            <div class="scanner-corner scanner-corner-br"></div>
+            <div class="scanner-line"></div>
+          </div>
+        </div>
+        <div class="scanner-placeholder" id="scannerPlaceholder"><svg width="40" height="40" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+          <p style="margin-top:6px">Initializing Camera...</p>
+        </div>
+      </div>
+      <div class="barcode-scanner-hint">Position barcode within the frame</div>
+    </div>
+  </div>
+  <div id="print"></div>
+  <script src="https://unpkg.com/@zxing/library@0.19.1"></script>
+  <script>
+    const $ = id => document.getElementById(id), KEY = 'jewelCalc.v1', KS = [24, 22, 20, 18, 14];
+    const rnd = (x, d) => Math.round(Number((x * 10 ** d).toPrecision(15))) / 10 ** d, r2 = x => rnd(x, 2);
+    // -1 = invalid, NaN = empty. Commas only as thousand/lakh separators.
+    const num = (s, dp = 2) => { s = String(s).trim(); if (!s) return NaN; if (!/^(\d+|\d{1,3}(,\d{2,3})*,\d{3})?(\.\d*)?$/.test(s) || !/\d/.test(s)) return -1; s = s.replace(/,/g, ''); return (s.split('.')[1] || '').length > dp ? -1 : +s };
+    const money = x => '₹' + x.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+    /*CALC-START*/
+    function karatRate(r24, k, own) { return own > 0 ? own : r2(r24 * k / 24) }
+    function goldValue(wt, mode, k, touch, r24, own) { return mode === 'k' ? r2(wt * karatRate(r24, k, own) / 10) : r2(wt * r24 * touch / 1000) }
+    function charge(base, src, v) { if (!(v > 0)) return { pct: 0, amt: 0 }; return src === 'p' ? { pct: v, amt: r2(base * v / 100) } : { pct: r2(v / base * 100), amt: r2(v) } }
+    /*CALC-END*/
+    function read() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.parties)) return d } catch (e) { } return { parties: [], s: {} } }
+    function write(d, quiet) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true } catch (e) { if (quiet) return false; $('err').textContent = 'Could not save. Browser storage is full or blocked.'; alert($('err').textContent); return false } }
+    let S = Object.assign({ mode: 'k', k: 22 }, read().s), src = { l: 'p', o: 'p' }, est = null;
+    const MK = [22, 20, 18, 14];
+    const own = k => k === 24 ? NaN : num($('r' + k).value);
+    const badRate = k => own(k) === -1 || own(k) === 0;
+    $('r24').value = S.r24 || '';
+    MK.forEach(k => $('r' + k).value = S['m' + k] || '');
+    $('touch').value = S.touch || '';
+    function keep() { S.r24 = $('r24').value; MK.forEach(k => S['m' + k] = $('r' + k).value); S.touch = $('touch').value; const d = read(); d.s = S; write(d, true) }
+    function stale() { est = null; $('result').hidden = true; $('print').textContent = ''; $('err').textContent = ''; $('err1').textContent = '' }
+    function fineGrams() {
+      const wt = num($('wt').value, 3), t = num($('touch').value);
+      if (!(wt > 0)) return 0;
+      if (S.mode === 't') return t > 0 && t <= 100 ? rnd(wt * t / 100, 3) : 0;
+      return rnd(wt * S.k / 24, 3);
+    }
+    function gold() {
+      const wt = num($('wt').value, 3), r24 = num($('r24').value), t = num($('touch').value);
+      if (!(wt > 0 && r24 > 0)) return 0;
+      if (S.mode === 't') return t > 0 && t <= 100 ? goldValue(wt, 't', 0, t, r24) : 0;
+      return badRate(S.k) ? 0 : goldValue(wt, 'k', S.k, 0, r24, own(S.k));
+    }
+    function sync() {
+      const g = gold(); for (const c of ['l', 'o']) {
+        const p = $(c + 'p'), a = $(c + 'a'), from = src[c] === 'p' ? p : a, to = src[c] === 'p' ? a : p, v = num(from.value);
+        if (!(g > 0 && v >= 0)) { to.value = ''; continue }
+        to.value = r2(src[c] === 'p' ? g * v / 100 : v / g * 100)
+      }
+    }
+    function ui() {
+      document.querySelectorAll('#mode button').forEach(b => b.className = b.dataset.m === S.mode ? 'on' : '');
+      $('karats').hidden = S.mode !== 'k'; $('touchBox').hidden = S.mode !== 't';
+      $('karats').innerHTML = KS.map(k => `<button data-k="${k}" class="${k === S.k ? 'on' : ''}">${k}K</button>`).join('');
+      const r = num($('r24').value);
+      MK.forEach(k => $('r' + k).placeholder = r > 0 ? 'auto ' + karatRate(r, k).toLocaleString('en-IN') : 'auto');
+      const man = MK.filter(k => own(k) > 0);
+      $('manual').textContent = man.length ? 'Manual: ' + man.map(k => k + 'K').join(', ') + '. These stay until you erase them. Check them when 24K changes.' : 'Blank box = auto from 24K.';
+      const k = S.mode === 'k' ? S.k : 24, t = num($('touch').value);
+      $('rateNow').textContent = !(r > 0) ? '' : S.mode === 't'
+        ? (t > 0 && t <= 100 ? `${t}% ${money(r2(r * t / 100))} / 10 g` : `24K ${money(r)} / 10 g`)
+        : (!badRate(k) ? `${k}K ${money(karatRate(r, k, own(k)))} / 10 g${own(k) > 0 ? ' (manual)' : ''}` : '');
+      const fg = fineGrams(), gv = gold();
+      $('fineWtNow').textContent = fg > 0 ? fg.toFixed(3) + ' g' : '—';
+      $('fineValNow').textContent = gv > 0 ? money(gv) : '—';
+    }
+    $('mode').onclick = e => { if (e.target.dataset.m) { S.mode = e.target.dataset.m; stale(); ui(); sync(); keep() } };
+    $('karats').onclick = e => { if (e.target.dataset.k) { S.k = +e.target.dataset.k; stale(); ui(); sync(); keep() } };
+    ['r24', 'r22', 'r20', 'r18', 'r14', 'touch', 'wt', 'item', 'lp', 'la', 'op', 'oa'].forEach(i => $(i).addEventListener('input', () => {
+      if (/^[lo][pa]$/.test(i)) src[i[0]] = i[1];
+      stale(); sync(); ui(); if (/^r\d/.test(i) || i === 'touch') keep()
+    }));
+    $('go').onclick = () => {
+      stale();
+      const fail = m => $('err').textContent = m, v = id => num($(id).value);
+      const r24 = v('r24'), wt = num($('wt').value, 3), t = v('touch');
+      if (!(r24 > 0)) return fail('Enter the 24K gold rate.');
+      if (!(wt > 0)) return fail('Enter net weight above 0 (max 3 decimals).');
+      if (S.mode === 't' && !(t > 0 && t <= 100)) return fail('Enter touch between 0 and 100.');
+      if (S.mode === 'k' && badRate(S.k)) return fail('Check the ' + S.k + 'K rate on the rate page, or leave it blank.');
+      for (const id of [src.l === 'p' ? 'lp' : 'la', src.o === 'p' ? 'op' : 'oa']) if (v(id) === -1) return fail('Charges: numbers only, max 2 decimals.');
+      const g = gold(), L = charge(g, src.l, v('l' + src.l)), O = charge(g, src.o, v('o' + src.o));
+      const rate = S.mode === 'k' ? karatRate(r24, S.k, own(S.k)) : r24;
+      est = {
+        item: $('item').value.trim() || 'Ornament', wt, fine: S.mode === 'k' ? S.k + 'K' : t + '% touch',
+        fineWt: fineGrams().toFixed(3), rate, gold: g, l: L, o: O, total: r2(g + L.amt + O.amt), date: new Date().toLocaleDateString('en-IN')
+      };
+      const row = (a, b, c = '') => `<div class="row ${c}"><span>${a}</span><span>${b}</span></div>`;
+      const details = row('Net weight', wt.toFixed(3) + ' g') + row('Fine', est.fine) + row('Fine gold', est.fineWt + ' g') +
+        row((S.mode === 'k' ? est.fine : '24K') + ' rate / 10 g', money(rate)) + row('Gold value', money(g)) + row(`Labour (${L.pct}%)`, money(L.amt)) + row(`Other (${O.pct}%)`, money(O.amt));
+      $('slip').innerHTML = `<button type="button" class="slip-head" aria-expanded="false"><span>${esc(est.item)}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="slip-details" hidden>${details}</div>` + row('Estimate', money(est.total), 'total');
+      const tog = $('slip').querySelector('.slip-head'), det = $('slip').querySelector('.slip-details');
+      tog.onclick = () => {
+        const open = det.hidden;
+        det.hidden = !open;
+        tog.setAttribute('aria-expanded', open ? 'true' : 'false');
+      };
+      $('names').innerHTML = read().parties.map(p => `<option value="${esc(p.name)}">`).join('');
+      $('print').innerHTML = $('slip').innerHTML;
+      $('result').hidden = false; $('result').scrollIntoView({ block: 'nearest' });
+    };
+    $('save').onclick = () => {
+      if (!est) return;
+      const name = $('party').value.trim().replace(/\s+/g, ' ');
+      if (!name) { $('party').focus(); return alert('Enter a party name.') }
+      const d = read(); let p = d.parties.find(x => x.name.toLowerCase() === name.toLowerCase());
+      if (!p) d.parties.unshift(p = { name, items: [] });
+      p.items.push(Object.assign({ id: Date.now() + Math.random().toString(36).slice(2) }, est));
+      if (!write(d)) return;
+      navigator.storage && navigator.storage.persist && navigator.storage.persist();
+      alert('Saved to ' + p.name); clearItem();
+    };
+    function clearItem() { ['barcode', 'item', 'wt', 'lp', 'la', 'op', 'oa', 'party'].forEach(i => $(i).value = ''); src = { l: 'p', o: 'p' }; stale(); ui() }
+    $('printBtn').onclick = () => window.print();
+    function step(n) {
+      $('step1').hidden = n !== 1; $('step2').hidden = n !== 2;
+      ui();
+      scrollTo(0, 0);
+    }
+    $('next').onclick = () => { if (!(num($('r24').value) > 0)) return $('err1').textContent = 'Enter the 24K rate (numbers only, max 2 decimals).'; const b = MK.find(badRate); if (b) return $('err1').textContent = 'Check the ' + b + 'K rate, or leave it blank.'; sync(); step(2) };
+    ['r24', 'r22', 'r20', 'r18', 'r14'].forEach(i => $(i).onkeydown = e => { if (e.key === 'Enter') $('next').click() });
+    $('prev').onclick = () => step(1);
+    const sum = p => r2(p.items.reduce((a, i) => a + i.total, 0));
+    function list() {
+      const q = $('q').value.trim().toLowerCase(), open = [...document.querySelectorAll('details[open]')].map(x => x.dataset.n);
+      const all = read().parties.filter(p => p.name.toLowerCase().includes(q));
+      $('list').innerHTML = all.map(p => `<section class="card"><details data-n="${esc(p.name)}" ${open.includes(p.name) ? 'open' : ''}><summary><b>${esc(p.name)}</b> (${p.items.length}) ${money(sum(p))}</summary>` +
+        p.items.map(i => `<div class="item"><div class="row"><b>${esc(i.item)}</b><b>${money(i.total)}</b></div><div class="small">${esc(i.date)}, ${i.wt.toFixed(3)} g, ${esc(i.fine)} @ ${money(i.rate)}<br>Gold ${money(i.gold)}, labour ${money(i.l.amt)}, other ${money(i.o.amt)}</div><button data-del="${esc(i.id)}">Remove item</button></div>`).join('') +
+        `<div class="g2"><button data-share="${esc(p.name)}">Share</button><button data-drop="${esc(p.name)}">Delete party</button></div></details></section>`).join('') || '<p>No saved estimates. Calculate one and save it with a party name.</p>';
+    }
+    $('list').onclick = e => {
+      const { del, drop, share } = e.target.dataset, d = read();
+      if (share) {
+        const p = d.parties.find(x => x.name === share);
+        const text = `Estimate for ${p.name}\n` + p.items.map((i, n) => `${n + 1}. ${i.item}: ${i.wt.toFixed(3)} g, ${i.fine} = ${money(i.total)}`).join('\n') + `\nTotal: ${money(sum(p))}\n(GST not included)`;
+        const wa = () => location.href = 'https://wa.me/?text=' + encodeURIComponent(text);
+        return navigator.share ? navigator.share({ text }).catch(x => x.name === 'AbortError' || wa()) : wa()
+      }
+      if (del && confirm('Remove this item?')) { d.parties.forEach(p => p.items = p.items.filter(i => i.id !== del)); d.parties = d.parties.filter(p => p.items.length) }
+      else if (drop && confirm('Delete ' + drop + ' and all items?')) d.parties = d.parties.filter(p => p.name !== drop);
+      else return;
+      write(d); list();
+    };
+    $('q').oninput = list;
+    function tab(p) { $('calc').hidden = p; $('parties').hidden = !p; $('tabCalc').className = p ? '' : 'on'; $('tabParty').className = p ? 'on' : ''; if (p) list(); scrollTo(0, 0) }
+    $('tabCalc').onclick = () => tab(false); $('tabParty').onclick = () => tab(true);
+    let prompt_ = null;
+    const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const HELP = () => isIOS() ? 'On iPhone/iPad: tap Safari Share, then Add to Home Screen.' : 'Open browser menu (⋮) and choose “Install app” or “Add to Home screen”.';
+    function installUI(msg) {
+      const b = $('install'), on = isStandalone(); b.disabled = on; b.textContent = on ? 'App installed' : 'Install app';
+      $('installNote').textContent = msg || (on ? 'Running as an installed app.' : prompt_ ? 'Install for quick offline access.' : HELP())
+    }
+    function closeSettings() { $('settingsDlg').hidden = true }
+    $('settingsBtn').onclick = () => { installUI(); $('settingsDlg').hidden = false };
+    $('settingsClose').onclick = closeSettings;
+    $('settingsDlg').onclick = e => { if (e.target === $('settingsDlg')) closeSettings() };
+    let codeReader = null, isScannerActive = false, isStartingScanner = false, scanSession = 0, beepCtx = null;
+    function playBeep() {
+      try {
+        if (!beepCtx) beepCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (beepCtx.state === 'suspended') beepCtx.resume();
+        const osc = beepCtx.createOscillator(), gain = beepCtx.createGain();
+        osc.connect(gain); gain.connect(beepCtx.destination);
+        osc.type = 'sine'; osc.frequency.setValueAtTime(1500, beepCtx.currentTime);
+        gain.gain.setValueAtTime(0, beepCtx.currentTime);
+        gain.gain.linearRampToValueAtTime(.85, beepCtx.currentTime + .015);
+        gain.gain.exponentialRampToValueAtTime(.01, beepCtx.currentTime + .14);
+        osc.start(beepCtx.currentTime); osc.stop(beepCtx.currentTime + .14);
+      } catch (e) { }
+    }
+    function stopBarcodeScanner() {
+      scanSession++;
+      const v = $('barcodeScannerVideo');
+      if (v && v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null }
+      if (codeReader) { try { codeReader.reset() } catch (e) { } codeReader = null }
+      if (v) v.remove();
+      isScannerActive = false; isStartingScanner = false;
+      $('scannerPlaceholder').hidden = false;
+      $('scannerOverlay').hidden = true;
+    }
+    function closeScanner() { stopBarcodeScanner(); $('barcodeScannerModal').hidden = true }
+    function onScanSuccess(decodedText, mySession) {
+      const code = String(decodedText || '').trim();
+      if (!code || mySession !== scanSession) return;
+      scanSession++;
+      const box = document.querySelector('#scannerOverlay .scanner-box');
+      if (box) box.classList.add('flash');
+      $('scannerOverlay').style.backgroundColor = 'rgba(255,255,255,.25)';
+      playBeep();
+      $('barcode').value = code;
+      setTimeout(() => {
+        if (box) box.classList.remove('flash');
+        $('scannerOverlay').style.backgroundColor = '';
+        closeScanner();
+      }, 180);
+    }
+    async function startBarcodeScanner() {
+      if (isScannerActive || isStartingScanner) return;
+      if (typeof ZXing === 'undefined') { closeScanner(); return alert('Barcode scanner library failed to load. Check internet connection.') }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { closeScanner(); return alert('Camera access requires HTTPS (or localhost) and camera permission.') }
+      isStartingScanner = true;
+      const mySession = ++scanSession;
+      try {
+        codeReader = new ZXing.BrowserMultiFormatReader();
+        const video = document.createElement('video');
+        video.id = 'barcodeScannerVideo'; video.autoplay = true; video.muted = true; video.playsInline = true;
+        const old = $('barcodeScannerVideo'); if (old) old.remove();
+        $('scannerPlaceholder').hidden = true;
+        $('barcodeScannerReader').appendChild(video);
+        $('scannerOverlay').hidden = false;
+        const onResult = res => { if (res) onScanSuccess(res.text, mySession) };
+        if (typeof codeReader.decodeFromConstraints === 'function') {
+          await codeReader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } } }, 'barcodeScannerVideo', onResult);
+        } else {
+          const devices = await codeReader.listVideoInputDevices();
+          if (!devices.length) throw new Error('No camera found');
+          await codeReader.decodeFromVideoDevice(devices[devices.length - 1].deviceId, 'barcodeScannerVideo', onResult);
+        }
+        if (mySession !== scanSession) { stopBarcodeScanner(); return }
+        isScannerActive = true;
+      } catch (err) {
+        console.error('Camera error:', err);
+        closeScanner();
+        alert('Camera Error: ' + (err && err.message ? err.message : 'Unable to start camera.'));
+      } finally {
+        isStartingScanner = false;
+      }
+    }
+    $('barcodeCameraBtn').onclick = () => {
+      try {
+        if (!beepCtx) beepCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (beepCtx.state === 'suspended') beepCtx.resume();
+      } catch (e) { }
+      $('barcodeScannerModal').hidden = false;
+      $('scannerOverlay').hidden = false;
+      startBarcodeScanner();
+    };
+    $('closeScannerBtn').onclick = closeScanner;
+    $('barcodeScannerModal').onclick = e => { if (e.target === $('barcodeScannerModal')) closeScanner() };
+    addEventListener('keydown', e => { if (e.key === 'Escape') { closeSettings(); closeScanner() } });
+    addEventListener('pagehide', closeScanner);
+    addEventListener('beforeunload', closeScanner);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) closeScanner() });
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt_ = e; installUI() });
+    addEventListener('appinstalled', () => { prompt_ = null; installUI('App installed.') });
+    $('install').onclick = async () => {
+      if (!prompt_) return installUI(HELP()); const p = prompt_; prompt_ = null;
+      try { await p.prompt(); const c = await p.userChoice; installUI(c.outcome === 'accepted' ? 'App installed.' : HELP()) } catch (e) { installUI(HELP()) }
+    };
+    $('clearAllData').onclick = () => {
+      if (!confirm('Clear all data? This permanently deletes all saved parties, estimates and gold rate.')) return;
+      try { localStorage.removeItem(KEY) } catch (e) { return alert('Could not clear browser storage.') }
+      S = { mode: 'k', k: 22 }; $('r24').value = $('touch').value = $('q').value = ''; MK.forEach(k => $('r' + k).value = ''); $('names').innerHTML = '';
+      clearItem(); ui(); list(); closeSettings(); tab(false); step(1); alert('All saved data cleared.');
+    };
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+    ui();
+  </script>
+</body>
+
+</html>

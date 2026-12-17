@@ -728,8 +728,8 @@
     <div id="calc">
       <div id="step1">
         <section class="card">
-          <h2>Today’s gold rate</h2>
-          <label>24K rate (₹ per 10 g)<input id="r24" inputmode="decimal" autocomplete="off"></label>
+          <h2>Today’s gold rate (₹ per 10 g)</h2>
+          <label>24K rate<input id="r24" inputmode="decimal" autocomplete="off"></label>
           <div class="g4"><label>22K rate<input id="r22" inputmode="decimal" autocomplete="off"></label><label>20K
               rate<input id="r20" inputmode="decimal" autocomplete="off"></label><label>18K rate<input id="r18"
                 inputmode="decimal" autocomplete="off"></label><label>14K rate<input id="r14" inputmode="decimal"
@@ -762,14 +762,14 @@
             <label>Item name (optional)<input id="item" placeholder="Ring, chain, bangle"></label>
             <label>Net weight (g)<input id="wt" inputmode="decimal" placeholder="0.000"></label>
           </div>
-          <h2 style="margin-top:6px">Fine</h2>
+          <h2 style="margin-top:6px">Purity</h2>
           <div class="seg" id="mode"><button data-m="k">Karat</button><button data-m="t">Touch %</button></div>
           <div class="seg" id="karats"></div>
-          <label id="touchBox" class="touch-row">Touch % (on 24K rate)<input id="touch" inputmode="decimal"
+          <label id="touchBox" class="touch-row">Touch %<input id="touch" inputmode="decimal"
               placeholder="91.60"></label>
         </section>
         <section class="card fine-bar" id="fineBar">
-          <div><span>Fine gold</span><b id="fineWtNow">—</b></div>
+          <div><span>Net weight</span><b id="fineWtNow">—</b></div>
           <div><span>Gold value</span><b id="fineValNow">—</b></div>
         </section>
         <section class="card">
@@ -859,8 +859,12 @@
     const money = x => '₹' + x.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
     /*CALC-START*/
-    function karatRate(r24, k, own) { return own > 0 ? own : r2(r24 * k / 24) }
-    function goldValue(wt, mode, k, touch, r24, own) { return mode === 'k' ? r2(wt * karatRate(r24, k, own) / 10) : r2(wt * r24 * touch / 1000) }
+    function karatRate(r24, k, own) { return own > 0 ? own : (r24 > 0 ? r2(r24 * k / 24) : 0) }
+    function touchRate(r24, touch) { return r24 > 0 && touch > 0 && touch <= 100 ? r2(r24 * touch / 100) : 0 }
+    function goldValue(wt, mode, k, touch, r24, own) {
+      const rate = mode === 'k' ? karatRate(r24, k, own) : touchRate(r24, touch);
+      return rate > 0 ? r2(wt * rate / 10) : 0;
+    }
     function charge(base, src, v) { if (!(v > 0)) return { pct: 0, amt: 0 }; return src === 'p' ? { pct: v, amt: r2(base * v / 100) } : { pct: r2(v / base * 100), amt: r2(v) } }
     /*CALC-END*/
     function read() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.parties)) return d } catch (e) { } return { parties: [], s: {} } }
@@ -874,16 +878,10 @@
     $('touch').value = S.touch || '';
     function keep() { S.r24 = $('r24').value; MK.forEach(k => S['m' + k] = $('r' + k).value); S.touch = $('touch').value; const d = read(); d.s = S; write(d, true) }
     function stale() { est = null; $('result').hidden = true; $('print').textContent = ''; $('err').textContent = ''; $('err1').textContent = '' }
-    function fineGrams() {
-      const wt = num($('wt').value, 3), t = num($('touch').value);
-      if (!(wt > 0)) return 0;
-      if (S.mode === 't') return t > 0 && t <= 100 ? rnd(wt * t / 100, 3) : 0;
-      return rnd(wt * S.k / 24, 3);
-    }
     function gold() {
       const wt = num($('wt').value, 3), r24 = num($('r24').value), t = num($('touch').value);
-      if (!(wt > 0 && r24 > 0)) return 0;
-      if (S.mode === 't') return t > 0 && t <= 100 ? goldValue(wt, 't', 0, t, r24) : 0;
+      if (!(wt > 0) || r24 === -1 || r24 === 0) return 0;
+      if (S.mode === 't') return touchRate(r24, t) > 0 ? goldValue(wt, 't', 0, t, r24) : 0;
       return badRate(S.k) ? 0 : goldValue(wt, 'k', S.k, 0, r24, own(S.k));
     }
     function sync() {
@@ -898,15 +896,21 @@
       $('karats').hidden = S.mode !== 'k'; $('touchBox').hidden = S.mode !== 't';
       $('karats').innerHTML = KS.map(k => `<button data-k="${k}" class="${k === S.k ? 'on' : ''}">${k}K</button>`).join('');
       const r = num($('r24').value);
-      MK.forEach(k => $('r' + k).placeholder = r > 0 ? 'auto ' + karatRate(r, k).toLocaleString('en-IN') : 'auto');
+      MK.forEach(k => $('r' + k).placeholder = r > 0 ? 'auto ' + karatRate(r, k).toLocaleString('en-IN') : 'Enter ' + k + 'K rate');
       const man = MK.filter(k => own(k) > 0);
-      $('manual').textContent = man.length ? 'Manual: ' + man.map(k => k + 'K').join(', ') + '. These stay until you erase them. Check them when 24K changes.' : 'Blank box = auto from 24K.';
-      const k = S.mode === 'k' ? S.k : 24, t = num($('touch').value);
-      $('rateNow').textContent = !(r > 0) ? '' : S.mode === 't'
-        ? (t > 0 && t <= 100 ? `${t}% ${money(r2(r * t / 100))} / 10 g` : `24K ${money(r)} / 10 g`)
-        : (!badRate(k) ? `${k}K ${money(karatRate(r, k, own(k)))} / 10 g${own(k) > 0 ? ' (manual)' : ''}` : '');
-      const fg = fineGrams(), gv = gold();
-      $('fineWtNow').textContent = fg > 0 ? fg.toFixed(3) + ' g' : '—';
+      $('manual').textContent = r > 0
+        ? (man.length ? 'Manual: ' + man.map(k => k + 'K').join(', ') + '. These stay until you erase them. Check them when 24K changes.' : 'Blank box = auto from 24K.')
+        : 'Enter 24K rate (auto-fills blanks) or enter individual karat rates directly.';
+      const t = num($('touch').value);
+      if (S.mode === 't') {
+        const tr = touchRate(r, t);
+        $('rateNow').textContent = !(r > 0) ? '24K rate not set' : (tr > 0 ? `${t}% ${money(tr)} / 10 g` : `24K ${money(r)} / 10 g`);
+      } else {
+        const kr = !badRate(S.k) && r !== -1 && r !== 0 ? karatRate(r, S.k, own(S.k)) : 0;
+        $('rateNow').textContent = kr > 0 ? `${S.k}K ${money(kr)} / 10 g${own(S.k) > 0 && r > 0 ? ' (manual)' : ''}` : `${S.k}K rate not set`;
+      }
+      const wt = num($('wt').value, 3), gv = gold();
+      $('fineWtNow').textContent = wt > 0 ? wt.toFixed(3) + ' g' : '—';
       $('fineValNow').textContent = gv > 0 ? money(gv) : '—';
     }
     $('mode').onclick = e => { if (e.target.dataset.m) { S.mode = e.target.dataset.m; stale(); ui(); sync(); keep() } };
@@ -919,20 +923,26 @@
       stale();
       const fail = m => $('err').textContent = m, v = id => num($(id).value);
       const r24 = v('r24'), wt = num($('wt').value, 3), t = v('touch');
-      if (!(r24 > 0)) return fail('Enter the 24K gold rate.');
+      if (r24 === -1 || r24 === 0) return fail('Check the 24K gold rate on the rate page.');
       if (!(wt > 0)) return fail('Enter net weight above 0 (max 3 decimals).');
-      if (S.mode === 't' && !(t > 0 && t <= 100)) return fail('Enter touch between 0 and 100.');
-      if (S.mode === 'k' && badRate(S.k)) return fail('Check the ' + S.k + 'K rate on the rate page, or leave it blank.');
+      if (S.mode === 't') {
+        if (!(r24 > 0)) return fail('Enter the 24K gold rate on the rate page for Touch %.');
+        if (!(t > 0 && t <= 100)) return fail('Enter touch between 0 and 100.');
+      } else {
+        if (badRate(S.k)) return fail('Check the ' + S.k + 'K rate on the rate page, or leave it blank.');
+        if (!(karatRate(r24, S.k, own(S.k)) > 0)) return fail(S.k === 24 ? 'Enter the 24K rate on the rate page.' : 'Enter the ' + S.k + 'K rate (or 24K rate) on the rate page.');
+      }
       for (const id of [src.l === 'p' ? 'lp' : 'la', src.o === 'p' ? 'op' : 'oa']) if (v(id) === -1) return fail('Charges: numbers only, max 2 decimals.');
       const g = gold(), L = charge(g, src.l, v('l' + src.l)), O = charge(g, src.o, v('o' + src.o));
-      const rate = S.mode === 'k' ? karatRate(r24, S.k, own(S.k)) : r24;
+      const rate = S.mode === 'k' ? karatRate(r24, S.k, own(S.k)) : touchRate(r24, t);
+      const rateLabel = S.mode === 'k' ? S.k + 'K' : t + '%';
       est = {
         item: $('item').value.trim() || 'Ornament', wt, fine: S.mode === 'k' ? S.k + 'K' : t + '% touch',
-        fineWt: fineGrams().toFixed(3), rate, gold: g, l: L, o: O, total: r2(g + L.amt + O.amt), date: new Date().toLocaleDateString('en-IN')
+        rate, gold: g, l: L, o: O, total: r2(g + L.amt + O.amt), date: new Date().toLocaleDateString('en-IN')
       };
       const row = (a, b, c = '') => `<div class="row ${c}"><span>${a}</span><span>${b}</span></div>`;
-      const details = row('Net weight', wt.toFixed(3) + ' g') + row('Fine', est.fine) + row('Fine gold', est.fineWt + ' g') +
-        row((S.mode === 'k' ? est.fine : '24K') + ' rate / 10 g', money(rate)) + row('Gold value', money(g)) + row(`Labour (${L.pct}%)`, money(L.amt)) + row(`Other (${O.pct}%)`, money(O.amt));
+      const details = row('Net weight', wt.toFixed(3) + ' g') + row('Purity', est.fine) +
+        row(rateLabel + ' rate / 10 g', money(rate)) + row('Gold value', money(g)) + row(`Labour (${L.pct}%)`, money(L.amt)) + row(`Other (${O.pct}%)`, money(O.amt));
       $('slip').innerHTML = `<button type="button" class="slip-head" aria-expanded="false"><span>${esc(est.item)}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="slip-details" hidden>${details}</div>` + row('Estimate', money(est.total), 'total');
       const tog = $('slip').querySelector('.slip-head'), det = $('slip').querySelector('.slip-details');
       tog.onclick = () => {
@@ -958,11 +968,25 @@
     function clearItem() { ['barcode', 'item', 'wt', 'lp', 'la', 'op', 'oa', 'party'].forEach(i => $(i).value = ''); src = { l: 'p', o: 'p' }; stale(); ui() }
     $('printBtn').onclick = () => window.print();
     function step(n) {
+      if (n === 2 && S.mode === 'k') {
+        const r24 = num($('r24').value);
+        if (!(karatRate(r24, S.k, own(S.k)) > 0)) {
+          const avail = KS.find(k => !badRate(k) && karatRate(r24, k, own(k)) > 0);
+          if (avail) { S.k = avail; keep() }
+        }
+      }
       $('step1').hidden = n !== 1; $('step2').hidden = n !== 2;
       ui();
       scrollTo(0, 0);
     }
-    $('next').onclick = () => { if (!(num($('r24').value) > 0)) return $('err1').textContent = 'Enter the 24K rate (numbers only, max 2 decimals).'; const b = MK.find(badRate); if (b) return $('err1').textContent = 'Check the ' + b + 'K rate, or leave it blank.'; sync(); step(2) };
+    $('next').onclick = () => {
+      const r24 = num($('r24').value);
+      if (r24 === -1 || r24 === 0) return $('err1').textContent = 'Check the 24K rate (numbers only, max 2 decimals), or leave it blank.';
+      const b = MK.find(badRate);
+      if (b) return $('err1').textContent = 'Check the ' + b + 'K rate, or leave it blank.';
+      if (!(r24 > 0) && !MK.some(k => own(k) > 0)) return $('err1').textContent = 'Enter at least one gold rate (numbers only, max 2 decimals).';
+      sync(); step(2);
+    };
     ['r24', 'r22', 'r20', 'r18', 'r14'].forEach(i => $(i).onkeydown = e => { if (e.key === 'Enter') $('next').click() });
     $('prev').onclick = () => step(1);
     const sum = p => r2(p.items.reduce((a, i) => a + i.total, 0));

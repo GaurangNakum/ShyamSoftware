@@ -653,9 +653,91 @@
       transform: rotate(180deg)
     }
 
+    #step2 input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      margin: 0;
+      accent-color: var(--plum);
+      flex-shrink: 0;
+      cursor: pointer
+    }
+
+    .tax-row {
+      align-items: center
+    }
+
+    .tax-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: .95rem;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none
+    }
+
+    .tax-off {
+      text-decoration: line-through;
+      opacity: .55
+    }
+
     .item {
       border-top: 1px solid var(--line);
       padding: 8px 0
+    }
+
+    .item-body {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 8px;
+      margin-top: 2px
+    }
+
+    .item-body .small {
+      flex: 1;
+      min-width: 0
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0
+    }
+
+    .item-actions .icon-btn {
+      width: 34px;
+      height: 34px;
+      color: var(--plum)
+    }
+
+    .item-actions .icon-btn.del-btn,
+    .btn-inline.del-btn {
+      color: #d93a3a;
+      border-color: #f1c4c4
+    }
+
+    .btn-inline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px
+    }
+
+    button svg {
+      pointer-events: none
+    }
+
+    .edit-bar {
+      background: #faf7fd;
+      border-color: var(--plum)
+    }
+
+    .edit-bar button {
+      padding: 4px 10px;
+      font-size: .85rem
     }
 
     .small {
@@ -741,6 +823,8 @@
       </div>
       <div id="step2" hidden>
         <section class="card row"><button id="prev">← Prev</button><b id="rateNow"></b></section>
+        <section class="card row edit-bar" id="editBar" hidden><span>Editing: <b id="editLabel"></b></span><button
+            type="button" id="cancelEdit">Cancel</button></section>
         <section class="card barcode-bar"><button id="barcodeCameraBtn" type="button" class="icon-btn"
             aria-label="Scan barcode with camera" title="Scan Barcode"><svg width="22" height="22" viewBox="0 0 24 24"
               fill="currentColor" aria-hidden="true">
@@ -779,6 +863,9 @@
           <h2 style="margin-top:6px">Other charges</h2>
           <div class="g2"><label>% of gold value<input id="op" inputmode="decimal"></label><label>Amount ₹<input id="oa"
                 inputmode="decimal"></label></div>
+          <h2 style="margin-top:6px">Tax (GST)</h2>
+          <div class="g2"><label>% of subtotal<input id="tp" inputmode="decimal" value="3"></label><label>Amount ₹<input
+                id="ta" inputmode="decimal"></label></div>
         </section>
         <p class="err" id="err" role="alert"></p>
         <button class="main" id="go">Calculate estimate</button>
@@ -866,16 +953,22 @@
       return rate > 0 ? r2(wt * rate / 10) : 0;
     }
     function charge(base, src, v) { if (!(v > 0)) return { pct: 0, amt: 0 }; return src === 'p' ? { pct: v, amt: r2(base * v / 100) } : { pct: r2(v / base * 100), amt: r2(v) } }
+    function estimateTotal(g, l, o, t, withTax) {
+      const subtotal = r2(g + l.amt + o.amt);
+      const applied = !!(withTax && t.amt > 0);
+      return { subtotal, withTax: applied, total: applied ? r2(subtotal + t.amt) : subtotal };
+    }
     /*CALC-END*/
     function read() { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && Array.isArray(d.parties)) return d } catch (e) { } return { parties: [], s: {} } }
     function write(d, quiet) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true } catch (e) { if (quiet) return false; $('err').textContent = 'Could not save. Browser storage is full or blocked.'; alert($('err').textContent); return false } }
-    let S = Object.assign({ mode: 'k', k: 22 }, read().s), src = { l: 'p', o: 'p' }, est = null;
+    let S = Object.assign({ mode: 'k', k: 22 }, read().s), src = { l: 'p', o: 'p', t: 'p' }, est = null, withTax = true, editRef = null, rateSnap = null;
     const MK = [22, 20, 18, 14];
     const own = k => k === 24 ? NaN : num($('r' + k).value);
     const badRate = k => own(k) === -1 || own(k) === 0;
     $('r24').value = S.r24 || '';
     MK.forEach(k => $('r' + k).value = S['m' + k] || '');
     $('touch').value = S.touch || '';
+    $('tp').value = '3';
     function keep() { S.r24 = $('r24').value; MK.forEach(k => S['m' + k] = $('r' + k).value); S.touch = $('touch').value; const d = read(); d.s = S; write(d, true) }
     function stale() { est = null; $('result').hidden = true; $('print').textContent = ''; $('err').textContent = ''; $('err1').textContent = '' }
     function gold() {
@@ -885,11 +978,17 @@
       return badRate(S.k) ? 0 : goldValue(wt, 'k', S.k, 0, r24, own(S.k));
     }
     function sync() {
-      const g = gold(); for (const c of ['l', 'o']) {
+      const g = gold(), amt = {}; for (const c of ['l', 'o']) {
         const p = $(c + 'p'), a = $(c + 'a'), from = src[c] === 'p' ? p : a, to = src[c] === 'p' ? a : p, v = num(from.value);
-        if (!(g > 0 && v >= 0)) { to.value = ''; continue }
-        to.value = r2(src[c] === 'p' ? g * v / 100 : v / g * 100)
+        if (!(g > 0 && v >= 0)) { to.value = ''; amt[c] = 0; continue }
+        const val = r2(src[c] === 'p' ? g * v / 100 : v / g * 100);
+        to.value = val;
+        amt[c] = src[c] === 'p' ? val : r2(v);
       }
+      const sub = g > 0 ? r2(g + amt.l + amt.o) : 0;
+      const tp = $('tp'), ta = $('ta'), from = src.t === 'p' ? tp : ta, to = src.t === 'p' ? ta : tp, tv = num(from.value);
+      if (!(sub > 0 && tv >= 0)) { to.value = ''; return }
+      to.value = r2(src.t === 'p' ? sub * tv / 100 : tv / sub * 100);
     }
     function ui() {
       document.querySelectorAll('#mode button').forEach(b => b.className = b.dataset.m === S.mode ? 'on' : '');
@@ -915,10 +1014,23 @@
     }
     $('mode').onclick = e => { if (e.target.dataset.m) { S.mode = e.target.dataset.m; stale(); ui(); sync(); keep() } };
     $('karats').onclick = e => { if (e.target.dataset.k) { S.k = +e.target.dataset.k; stale(); ui(); sync(); keep() } };
-    ['r24', 'r22', 'r20', 'r18', 'r14', 'touch', 'wt', 'item', 'lp', 'la', 'op', 'oa'].forEach(i => $(i).addEventListener('input', () => {
-      if (/^[lo][pa]$/.test(i)) src[i[0]] = i[1];
+    ['r24', 'r22', 'r20', 'r18', 'r14', 'touch', 'wt', 'item', 'lp', 'la', 'op', 'oa', 'tp', 'ta'].forEach(i => $(i).addEventListener('input', () => {
+      if (/^[lot][pa]$/.test(i)) src[i[0]] = i[1];
       stale(); sync(); ui(); if (/^r\d/.test(i) || i === 'touch') keep()
     }));
+    const slipRow = (a, b, c = '') => `<div class="row ${c}"><span>${a}</span><span>${b}</span></div>`;
+    function slipDetails(e) {
+      const rateLabel = e.fine.endsWith('K') ? e.fine : e.fine.replace(' touch', '');
+      return slipRow('Net weight', e.wt.toFixed(3) + ' g') + slipRow('Purity', esc(e.fine)) +
+        slipRow(esc(rateLabel) + ' rate / 10 g', money(e.rate)) + slipRow('Gold value', money(e.gold)) +
+        slipRow(`Labour (${e.l.pct}%)`, money(e.l.amt)) + slipRow(`Other (${e.o.pct}%)`, money(e.o.amt));
+    }
+    function renderPrint(e) {
+      const taxRows = e.withTax
+        ? slipRow('Without tax', money(e.subtotal)) + slipRow(`Tax (${e.t.pct}%)`, money(e.t.amt)) + slipRow('Estimate (with tax)', money(e.total), 'total')
+        : slipRow('Estimate (without tax)', money(e.total), 'total');
+      $('print').innerHTML = `<div class="slip-head"><span>${esc(e.item)}</span></div><div class="slip-details">${slipDetails(e)}</div>${taxRows}`;
+    }
     $('go').onclick = () => {
       stale();
       const fail = m => $('err').textContent = m, v = id => num($(id).value);
@@ -932,40 +1044,121 @@
         if (badRate(S.k)) return fail('Check the ' + S.k + 'K rate on the rate page, or leave it blank.');
         if (!(karatRate(r24, S.k, own(S.k)) > 0)) return fail(S.k === 24 ? 'Enter the 24K rate on the rate page.' : 'Enter the ' + S.k + 'K rate (or 24K rate) on the rate page.');
       }
-      for (const id of [src.l === 'p' ? 'lp' : 'la', src.o === 'p' ? 'op' : 'oa']) if (v(id) === -1) return fail('Charges: numbers only, max 2 decimals.');
+      for (const id of [src.l === 'p' ? 'lp' : 'la', src.o === 'p' ? 'op' : 'oa', src.t === 'p' ? 'tp' : 'ta']) if (v(id) === -1) return fail('Charges & tax: numbers only, max 2 decimals.');
       const g = gold(), L = charge(g, src.l, v('l' + src.l)), O = charge(g, src.o, v('o' + src.o));
+      const sub = r2(g + L.amt + O.amt), T = charge(sub, src.t, v('t' + src.t));
+      const res = estimateTotal(g, L, O, T, withTax);
       const rate = S.mode === 'k' ? karatRate(r24, S.k, own(S.k)) : touchRate(r24, t);
-      const rateLabel = S.mode === 'k' ? S.k + 'K' : t + '%';
       est = {
         item: $('item').value.trim() || 'Ornament', wt, fine: S.mode === 'k' ? S.k + 'K' : t + '% touch',
-        rate, gold: g, l: L, o: O, total: r2(g + L.amt + O.amt), date: new Date().toLocaleDateString('en-IN')
+        rate, gold: g, l: L, o: O, subtotal: res.subtotal, t: T, withTax: res.withTax, total: res.total,
+        barcode: $('barcode').value.trim(), src: { ...src }, r24: $('r24').value,
+        date: new Date().toLocaleDateString('en-IN')
       };
-      const row = (a, b, c = '') => `<div class="row ${c}"><span>${a}</span><span>${b}</span></div>`;
-      const details = row('Net weight', wt.toFixed(3) + ' g') + row('Purity', est.fine) +
-        row(rateLabel + ' rate / 10 g', money(rate)) + row('Gold value', money(g)) + row(`Labour (${L.pct}%)`, money(L.amt)) + row(`Other (${O.pct}%)`, money(O.amt));
-      $('slip').innerHTML = `<button type="button" class="slip-head" aria-expanded="false"><span>${esc(est.item)}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="slip-details" hidden>${details}</div>` + row('Estimate', money(est.total), 'total');
+      const taxRow = `<div class="row tax-row"><label class="tax-check"><input type="checkbox" id="withTax"${withTax ? ' checked' : ''}><span>Include tax (${T.pct}%)</span></label><span id="taxAmt" class="${withTax ? '' : 'tax-off'}">${money(T.amt)}</span></div>`;
+      const totalRow = `<div class="row total"><span id="totalLbl">${est.withTax ? 'Estimate (with tax)' : 'Estimate (without tax)'}</span><span id="totalAmt">${money(est.total)}</span></div>`;
+      $('slip').innerHTML = `<button type="button" class="slip-head" aria-expanded="false"><span>${esc(est.item)}</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="slip-details" hidden>${slipDetails(est)}</div>` + slipRow('Without tax', money(est.subtotal)) + taxRow + totalRow;
       const tog = $('slip').querySelector('.slip-head'), det = $('slip').querySelector('.slip-details');
       tog.onclick = () => {
         const open = det.hidden;
         det.hidden = !open;
         tog.setAttribute('aria-expanded', open ? 'true' : 'false');
       };
+      $('withTax').onchange = e => {
+        withTax = e.target.checked;
+        const r = estimateTotal(est.gold, est.l, est.o, est.t, withTax);
+        est.withTax = r.withTax;
+        est.total = r.total;
+        $('taxAmt').className = withTax ? '' : 'tax-off';
+        $('totalLbl').textContent = est.withTax ? 'Estimate (with tax)' : 'Estimate (without tax)';
+        $('totalAmt').textContent = money(est.total);
+        renderPrint(est);
+      };
       $('names').innerHTML = read().parties.map(p => `<option value="${esc(p.name)}">`).join('');
-      $('print').innerHTML = $('slip').innerHTML;
+      renderPrint(est);
       $('result').hidden = false; $('result').scrollIntoView({ block: 'nearest' });
     };
     $('save').onclick = () => {
       if (!est) return;
       const name = $('party').value.trim().replace(/\s+/g, ' ');
       if (!name) { $('party').focus(); return alert('Enter a party name.') }
-      const d = read(); let p = d.parties.find(x => x.name.toLowerCase() === name.toLowerCase());
-      if (!p) d.parties.unshift(p = { name, items: [] });
-      p.items.push(Object.assign({ id: Date.now() + Math.random().toString(36).slice(2) }, est));
+      const d = read(), wasEdit = !!editRef;
+      const itemData = Object.assign({ id: editRef ? editRef.id : Date.now() + Math.random().toString(36).slice(2) }, est);
+      let p;
+      if (editRef) {
+        const oldParty = d.parties.find(x => x.name.toLowerCase() === editRef.partyName.toLowerCase());
+        if (oldParty && oldParty.name.toLowerCase() === name.toLowerCase()) {
+          const idx = oldParty.items.findIndex(x => x.id === editRef.id);
+          if (idx >= 0) oldParty.items[idx] = itemData; else oldParty.items.push(itemData);
+          p = oldParty;
+        } else {
+          if (oldParty) {
+            oldParty.items = oldParty.items.filter(x => x.id !== editRef.id);
+            d.parties = d.parties.filter(x => x.items.length);
+          }
+          p = d.parties.find(x => x.name.toLowerCase() === name.toLowerCase());
+          if (!p) d.parties.unshift(p = { name, items: [] });
+          p.items.push(itemData);
+        }
+      } else {
+        p = d.parties.find(x => x.name.toLowerCase() === name.toLowerCase());
+        if (!p) d.parties.unshift(p = { name, items: [] });
+        p.items.push(itemData);
+      }
       if (!write(d)) return;
       navigator.storage && navigator.storage.persist && navigator.storage.persist();
-      alert('Saved to ' + p.name); clearItem();
+      alert((wasEdit ? 'Updated in ' : 'Saved to ') + p.name); clearItem();
     };
-    function clearItem() { ['barcode', 'item', 'wt', 'lp', 'la', 'op', 'oa', 'party'].forEach(i => $(i).value = ''); src = { l: 'p', o: 'p' }; stale(); ui() }
+    function snapRates() {
+      if (rateSnap) return;
+      rateSnap = { mode: S.mode, k: S.k, r24: $('r24').value, touch: $('touch').value, m: Object.fromEntries(MK.map(k => [k, $('r' + k).value])) };
+    }
+    function restoreRates(clearSnap = true) {
+      if (!rateSnap) return;
+      S.mode = rateSnap.mode; S.k = rateSnap.k;
+      $('r24').value = rateSnap.r24; $('touch').value = rateSnap.touch;
+      MK.forEach(k => $('r' + k).value = rateSnap.m[k]);
+      if (clearSnap) rateSnap = null;
+    }
+    function openEdit(partyName, itemId) {
+      const d = read(), p = d.parties.find(x => x.name === partyName), i = p && p.items.find(x => x.id === itemId);
+      if (!i) return;
+      if (rateSnap) restoreRates(false); else snapRates();
+      editRef = { partyName: p.name, id: i.id };
+      $('editLabel').textContent = `${i.item} (${p.name})`;
+      $('editBar').hidden = false;
+      $('save').textContent = 'Update saved item';
+      if (i.r24) $('r24').value = i.r24;
+      if (i.fine && i.fine.endsWith('K')) {
+        S.mode = 'k'; S.k = parseInt(i.fine, 10) || 22;
+        if (S.k === 24) { if (num($('r24').value) !== i.rate) $('r24').value = i.rate; }
+        else if (karatRate(num($('r24').value), S.k, own(S.k)) !== i.rate) $('r' + S.k).value = i.rate;
+      } else {
+        S.mode = 't';
+        const tv = parseFloat(i.fine) || '';
+        $('touch').value = tv;
+        if (touchRate(num($('r24').value), Number(tv)) !== i.rate && i.rate > 0 && Number(tv) > 0) $('r24').value = r2(i.rate * 100 / Number(tv));
+      }
+      $('barcode').value = i.barcode || '';
+      $('item').value = i.item || '';
+      $('wt').value = i.wt;
+      src = { l: i.src?.l === 'a' ? 'a' : 'p', o: i.src?.o === 'a' ? 'a' : 'p', t: i.src?.t === 'a' ? 'a' : 'p' };
+      $('lp').value = src.l === 'p' ? (i.l?.pct || '') : ''; $('la').value = src.l === 'a' ? (i.l?.amt || '') : '';
+      $('op').value = src.o === 'p' ? (i.o?.pct || '') : ''; $('oa').value = src.o === 'a' ? (i.o?.amt || '') : '';
+      if (i.t) {
+        $('tp').value = src.t === 'p' ? (i.t.pct ?? '3') : ''; $('ta').value = src.t === 'a' ? (i.t.amt || '') : '';
+        withTax = !!i.withTax;
+      } else {
+        src.t = 'p'; $('tp').value = '3'; $('ta').value = ''; withTax = false;
+      }
+      $('party').value = p.name;
+      tab(false); step(2); sync(); $('go').click();
+      const det = $('slip').querySelector('.slip-details'), tog = $('slip').querySelector('.slip-head');
+      if (det && tog) { det.hidden = false; tog.setAttribute('aria-expanded', 'true'); }
+      scrollTo(0, 0);
+    }
+    $('cancelEdit').onclick = () => clearItem();
+    function clearItem() { restoreRates(); editRef = null; $('editBar').hidden = true; $('save').textContent = 'Save to party'; ['barcode', 'item', 'wt', 'lp', 'la', 'op', 'oa', 'ta', 'party'].forEach(i => $(i).value = ''); $('tp').value = '3'; src = { l: 'p', o: 'p', t: 'p' }; withTax = true; stale(); ui() }
     $('printBtn').onclick = () => window.print();
     function step(n) {
       if (n === 2 && S.mode === 'k') {
@@ -990,18 +1183,26 @@
     ['r24', 'r22', 'r20', 'r18', 'r14'].forEach(i => $(i).onkeydown = e => { if (e.key === 'Enter') $('next').click() });
     $('prev').onclick = () => step(1);
     const sum = p => r2(p.items.reduce((a, i) => a + i.total, 0));
+    const eyeSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const binSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
     function list() {
       const q = $('q').value.trim().toLowerCase(), open = [...document.querySelectorAll('details[open]')].map(x => x.dataset.n);
       const all = read().parties.filter(p => p.name.toLowerCase().includes(q));
       $('list').innerHTML = all.map(p => `<section class="card"><details data-n="${esc(p.name)}" ${open.includes(p.name) ? 'open' : ''}><summary><b>${esc(p.name)}</b> (${p.items.length}) ${money(sum(p))}</summary>` +
-        p.items.map(i => `<div class="item"><div class="row"><b>${esc(i.item)}</b><b>${money(i.total)}</b></div><div class="small">${esc(i.date)}, ${i.wt.toFixed(3)} g, ${esc(i.fine)} @ ${money(i.rate)}<br>Gold ${money(i.gold)}, labour ${money(i.l.amt)}, other ${money(i.o.amt)}</div><button data-del="${esc(i.id)}">Remove item</button></div>`).join('') +
-        `<div class="g2"><button data-share="${esc(p.name)}">Share</button><button data-drop="${esc(p.name)}">Delete party</button></div></details></section>`).join('') || '<p>No saved estimates. Calculate one and save it with a party name.</p>';
+        p.items.map(i => `<div class="item"><div class="row"><b>${esc(i.item)}</b><b>${money(i.total)}</b></div><div class="item-body"><div class="small">${esc(i.date)}, ${i.wt.toFixed(3)} g, ${esc(i.fine)} @ ${money(i.rate)}<br>Gold ${money(i.gold)}, labour ${money(i.l.amt)}, other ${money(i.o.amt)}${i.withTax && i.t ? `, tax (${i.t.pct}%) ${money(i.t.amt)}` : ' (without tax)'}</div><div class="item-actions"><button type="button" class="icon-btn" data-edit="${esc(i.id)}" data-party="${esc(p.name)}" aria-label="View and edit item" title="View & edit">${eyeSvg}</button><button type="button" class="icon-btn del-btn" data-del="${esc(i.id)}" aria-label="Delete item" title="Delete item">${binSvg}</button></div></div></div>`).join('') +
+        `<div class="g2"><button type="button" data-share="${esc(p.name)}">Share</button><button type="button" class="btn-inline del-btn" data-drop="${esc(p.name)}">${binSvg}Delete party</button></div></details></section>`).join('') || '<p>No saved estimates. Calculate one and save it with a party name.</p>';
     }
     $('list').onclick = e => {
-      const { del, drop, share } = e.target.dataset, d = read();
+      const btn = e.target.closest ? e.target.closest('button[data-del], button[data-edit], button[data-drop], button[data-share]') : e.target;
+      if (!btn) return;
+      const { del, edit, party, drop, share } = btn.dataset, d = read();
+      if (edit) return openEdit(party, edit);
       if (share) {
         const p = d.parties.find(x => x.name === share);
-        const text = `Estimate for ${p.name}\n` + p.items.map((i, n) => `${n + 1}. ${i.item}: ${i.wt.toFixed(3)} g, ${i.fine} = ${money(i.total)}`).join('\n') + `\nTotal: ${money(sum(p))}\n(GST not included)`;
+        const allTax = p.items.every(i => i.withTax), noTax = p.items.every(i => !i.withTax);
+        const tag = i => allTax || noTax ? '' : (i.withTax && i.t ? ` (incl. ${i.t.pct}% tax)` : ' (without tax)');
+        const note = allTax ? '\n(GST included)' : noTax ? '\n(GST not included)' : '';
+        const text = `Estimate for ${p.name}\n` + p.items.map((i, n) => `${n + 1}. ${i.item}: ${i.wt.toFixed(3)} g, ${i.fine} = ${money(i.total)}${tag(i)}`).join('\n') + `\nTotal: ${money(sum(p))}${note}`;
         const wa = () => location.href = 'https://wa.me/?text=' + encodeURIComponent(text);
         return navigator.share ? navigator.share({ text }).catch(x => x.name === 'AbortError' || wa()) : wa()
       }
@@ -1121,7 +1322,7 @@
     $('clearAllData').onclick = () => {
       if (!confirm('Clear all data? This permanently deletes all saved parties, estimates and gold rate.')) return;
       try { localStorage.removeItem(KEY) } catch (e) { return alert('Could not clear browser storage.') }
-      S = { mode: 'k', k: 22 }; $('r24').value = $('touch').value = $('q').value = ''; MK.forEach(k => $('r' + k).value = ''); $('names').innerHTML = '';
+      S = { mode: 'k', k: 22 }; rateSnap = null; editRef = null; $('r24').value = $('touch').value = $('q').value = ''; MK.forEach(k => $('r' + k).value = ''); $('names').innerHTML = '';
       clearItem(); ui(); list(); closeSettings(); tab(false); step(1); alert('All saved data cleared.');
     };
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

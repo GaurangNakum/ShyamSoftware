@@ -1,4 +1,4 @@
-const C='jewelcalc-v4',F=['./','index.html','manifest.json','icon-192.png','icon-512.png','icon-maskable.png','logo.png'];
+const C='jewelcalc-v6',F=['./','index.html','manifest.json','icon-192.png','icon-512.png','icon-maskable.png','logo.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('jewelcalc-')&&n!==C).map(n=>caches.delete(n)))).then(()=>clients.claim())));
 // network first: updates show at once, cache serves offline

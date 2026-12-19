@@ -1131,6 +1131,48 @@
       if (/^[lo][pa]$/.test(i)) src[i[0]] = i[1];
       stale(); sync(); ui(); calcLive(); if (/^r\d/.test(i) || i === 'touch') keep()
     }));
+    function parseChargeToken(raw) {
+      if (!raw) return { mode: 'p', val: '' };
+      const isPct = raw.endsWith('%');
+      const clean = (isPct ? raw.slice(0, -1) : raw).trim();
+      const v = num(clean, 2);
+      if (v === -1 || isNaN(v)) return null;
+      return { mode: isPct ? 'p' : 'a', val: clean };
+    }
+    function parseBarcode(raw) {
+      const s = String(raw || '').trim();
+      if (!s.includes('/')) return null;
+      const parts = s.split('/').map(x => x.trim());
+      const fields = /[a-zA-Z]/.test(parts[0]) ? parts.slice(1) : parts;
+      if (fields.length < 1 || fields.length > 3) return null;
+      const [wtRaw = '', labRaw = '', othRaw = ''] = fields;
+      if (!(num(wtRaw, 3) > 0)) return null;
+      const lab = parseChargeToken(labRaw), oth = parseChargeToken(othRaw);
+      if (!lab || !oth) return null;
+      return { wt: wtRaw, lab, oth };
+    }
+    function applyBarcode(raw) {
+      const parsed = parseBarcode(raw);
+      if (!parsed) return false;
+      $('wt').value = parsed.wt;
+      src.l = parsed.lab.mode;
+      $('lp').value = parsed.lab.mode === 'p' ? parsed.lab.val : '';
+      $('la').value = parsed.lab.mode === 'a' ? parsed.lab.val : '';
+      src.o = parsed.oth.mode;
+      $('op').value = parsed.oth.mode === 'p' ? parsed.oth.val : '';
+      $('oa').value = parsed.oth.mode === 'a' ? parsed.oth.val : '';
+      stale(); sync(); ui(); calcLive();
+      return true;
+    }
+    $('barcode').addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyBarcode($('barcode').value);
+      }
+    });
+    $('barcode').addEventListener('change', () => applyBarcode($('barcode').value));
+    $('barcode').addEventListener('paste', () => setTimeout(() => applyBarcode($('barcode').value), 0));
+    $('barcodeBtn').onclick = () => applyBarcode($('barcode').value);
     const slipRow = (a, b, c = '') => `<div class="row ${c}"><span>${a}</span><span>${b}</span></div>`;
     function calcLive() {
       const v = id => num($(id).value);
@@ -1382,7 +1424,7 @@
       $('scannerOverlay').style.backgroundColor = 'rgba(255,255,255,.25)';
       playBeep();
       $('barcode').value = code;
-      calcLive();
+      if (!applyBarcode(code)) calcLive();
       setTimeout(() => {
         if (box) box.classList.remove('flash');
         $('scannerOverlay').style.backgroundColor = '';

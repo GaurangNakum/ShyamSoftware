@@ -342,6 +342,8 @@
 
     #barcodeScannerVideo {
       width: 100%;
+      max-height: 60vh;
+      object-fit: cover;
       display: block
     }
 
@@ -363,8 +365,8 @@
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      width: 240px;
-      height: 160px;
+      width: 210px;
+      height: 210px;
       border: 2px solid rgba(255, 255, 255, .2);
       border-radius: 12px;
       box-shadow: 0 0 0 4000px rgba(0, 0, 0, .5)
@@ -902,7 +904,7 @@
               <rect x="16" y="5" width="2" height="14" rx=".5" />
               <rect x="20" y="5" width="2" height="14" rx=".5" />
             </svg></button><input id="barcode" placeholder="Scan or enter barcode" autocomplete="off"
-            aria-label="Barcode"><button id="barcodeBtn" type="button" class="icon-btn" aria-label="Search barcode"
+            enterkeyhint="search" aria-label="Barcode"><button id="barcodeBtn" type="button" class="icon-btn" aria-label="Search barcode"
             title="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />
@@ -1019,6 +1021,7 @@
       <div class="barcode-scanner-hint">Position barcode within the frame</div>
     </div>
   </div>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
   <script src="https://unpkg.com/@zxing/library@0.19.1"></script>
   <script>
     const $ = id => document.getElementById(id), KEY = 'jewelCalc.v1', KS = [24, 22, 20, 18, 14];
@@ -1144,6 +1147,7 @@
       if (!s.includes('/')) return null;
       const parts = s.split('/').map(x => x.trim());
       const fields = /[a-zA-Z]/.test(parts[0]) ? parts.slice(1) : parts;
+      while (fields.length > 3 && fields[fields.length - 1] === '') fields.pop();
       if (fields.length < 1 || fields.length > 3) return null;
       const [wtRaw = '', labRaw = '', othRaw = ''] = fields;
       if (!(num(wtRaw, 3) > 0)) return null;
@@ -1390,7 +1394,7 @@
     $('settingsBtn').onclick = () => { installUI(); $('settingsDlg').hidden = false };
     $('settingsClose').onclick = closeSettings;
     $('settingsDlg').onclick = e => { if (e.target === $('settingsDlg')) closeSettings() };
-    let codeReader = null, isScannerActive = false, isStartingScanner = false, scanSession = 0, beepCtx = null;
+    let scanRaf = 0, isScannerActive = false, isStartingScanner = false, scanSession = 0, beepCtx = null, scanCanvas = null, scanCtx = null, zxingReader = null;
     function playBeep() {
       try {
         if (!beepCtx) beepCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1406,9 +1410,9 @@
     }
     function stopBarcodeScanner() {
       scanSession++;
+      if (scanRaf) { cancelAnimationFrame(scanRaf); scanRaf = 0 }
       const v = $('barcodeScannerVideo');
       if (v && v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null }
-      if (codeReader) { try { codeReader.reset() } catch (e) { } codeReader = null }
       if (v) v.remove();
       isScannerActive = false; isStartingScanner = false;
       $('scannerPlaceholder').hidden = false;
@@ -1431,30 +1435,111 @@
         closeScanner();
       }, 180);
     }
+    async function openCameraStream() {
+      const attempts = [
+        { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, advanced: [{ focusMode: 'continuous' }] },
+        { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        { facingMode: { ideal: 'environment' } },
+        true
+      ];
+      let lastErr = null;
+      for (const video of attempts) {
+        try { return await navigator.mediaDevices.getUserMedia({ video, audio: false }); }
+        catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error('Unable to access camera');
+    }
+    async function createNativeDetector() {
+      if (!('BarcodeDetector' in window)) return null;
+      try {
+        const supported = typeof BarcodeDetector.getSupportedFormats === 'function'
+          ? await BarcodeDetector.getSupportedFormats()
+          : ['qr_code'];
+        const wanted = ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e'].filter(f => supported.includes(f));
+        if (wanted.length) return new BarcodeDetector({ formats: wanted });
+      } catch (e) {
+        try { return new BarcodeDetector({ formats: ['qr_code'] }); } catch (_) { }
+      }
+      return null;
+    }
     async function startBarcodeScanner() {
       if (isScannerActive || isStartingScanner) return;
-      if (typeof ZXing === 'undefined') { closeScanner(); return alert('Barcode scanner library failed to load. Check internet connection.') }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { closeScanner(); return alert('Camera access requires HTTPS (or localhost) and camera permission.') }
+      const hasNative = 'BarcodeDetector' in window, hasJsQR = typeof jsQR === 'function', hasZXing = typeof ZXing !== 'undefined';
+      if (!hasNative && !hasJsQR && !hasZXing) { closeScanner(); return alert('QR/Barcode scanner library failed to load. Check internet connection.') }
       isStartingScanner = true;
       const mySession = ++scanSession;
       try {
-        codeReader = new ZXing.BrowserMultiFormatReader();
+        const stream = await openCameraStream();
+        if (mySession !== scanSession) { stream.getTracks().forEach(t => t.stop()); return }
+        const track = stream.getVideoTracks && stream.getVideoTracks()[0];
+        if (track && track.applyConstraints) {
+          try { await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (_) { }
+        }
         const video = document.createElement('video');
         video.id = 'barcodeScannerVideo'; video.autoplay = true; video.muted = true; video.playsInline = true;
+        video.setAttribute('muted', ''); video.setAttribute('playsinline', ''); video.setAttribute('autoplay', '');
+        video.srcObject = stream;
         const old = $('barcodeScannerVideo'); if (old) old.remove();
         $('scannerPlaceholder').hidden = true;
         $('barcodeScannerReader').appendChild(video);
         $('scannerOverlay').hidden = false;
-        const onResult = res => { if (res) onScanSuccess(res.text, mySession) };
-        if (typeof codeReader.decodeFromConstraints === 'function') {
-          await codeReader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } } }, 'barcodeScannerVideo', onResult);
-        } else {
-          const devices = await codeReader.listVideoInputDevices();
-          if (!devices.length) throw new Error('No camera found');
-          await codeReader.decodeFromVideoDevice(devices[devices.length - 1].deviceId, 'barcodeScannerVideo', onResult);
-        }
+        await video.play();
         if (mySession !== scanSession) { stopBarcodeScanner(); return }
         isScannerActive = true;
+
+        let detector = await createNativeDetector();
+        let nativeTimeouts = 0, isDetecting = false, frameCount = 0;
+        if (!scanCanvas) { scanCanvas = document.createElement('canvas'); scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true }); }
+        if (!zxingReader && hasZXing && ZXing.MultiFormatReader) zxingReader = new ZXing.MultiFormatReader();
+
+        const tick = async () => {
+          if (mySession !== scanSession || !isScannerActive) return;
+          if (!isDetecting && video.readyState >= video.HAVE_ENOUGH_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
+            isDetecting = true;
+            let detected = '';
+            try {
+              if (detector) {
+                let timer = 0;
+                try {
+                  const res = await Promise.race([
+                    detector.detect(video),
+                    new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), 300); })
+                  ]);
+                  nativeTimeouts = 0;
+                  if (res && res.length && res[0].rawValue) detected = res[0].rawValue;
+                } catch (e) {
+                  if (++nativeTimeouts >= 3) detector = null;
+                } finally {
+                  if (timer) clearTimeout(timer);
+                }
+              }
+              if (!detected && (typeof jsQR === 'function' || zxingReader)) {
+                const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+                const w = Math.max(1, Math.round(video.videoWidth * scale)), h = Math.max(1, Math.round(video.videoHeight * scale));
+                if (scanCanvas.width !== w || scanCanvas.height !== h) { scanCanvas.width = w; scanCanvas.height = h; }
+                scanCtx.drawImage(video, 0, 0, w, h);
+                if (typeof jsQR === 'function') {
+                  const img = scanCtx.getImageData(0, 0, w, h);
+                  const qr = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+                  if (qr && qr.data) detected = qr.data;
+                }
+                if (!detected && zxingReader && (++frameCount % 4 === 0) && ZXing.HTMLCanvasElementLuminanceSource && ZXing.BinaryBitmap && ZXing.HybridBinarizer) {
+                  try {
+                    const src = new ZXing.HTMLCanvasElementLuminanceSource(scanCanvas);
+                    const res = zxingReader.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src)));
+                    if (res) detected = res.getText ? res.getText() : res.text;
+                  } catch (_) { }
+                }
+              }
+              if (detected && mySession === scanSession) { onScanSuccess(detected, mySession); return; }
+            } finally {
+              isDetecting = false;
+            }
+          }
+          if (mySession === scanSession && isScannerActive) scanRaf = requestAnimationFrame(tick);
+        };
+        scanRaf = requestAnimationFrame(tick);
       } catch (err) {
         console.error('Camera error:', err);
         closeScanner();
